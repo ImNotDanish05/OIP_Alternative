@@ -53,24 +53,24 @@ metadata/_custom_type_script = "uid://1it35d0vq4ou"
 resource_local_to_scene = true
 script = ExtResource("5_fhdai")
 length = 18.75499917883428
-metadata/_belt_conveyor_owner = 4745150409205
+metadata/_belt_conveyor_owner = 1958991702318
 
 [sub_resource type="Resource" id="Resource_7meri"]
 resource_local_to_scene = true
 script = ExtResource("5_fhdai")
 length = 4.7571468337613805
-metadata/_belt_conveyor_owner = 4745251072504
+metadata/_belt_conveyor_owner = 1959092365618
 
 [sub_resource type="Resource" id="Resource_db6b7"]
 resource_local_to_scene = true
 script = ExtResource("5_fhdai")
 length = 4.749644377257478
-metadata/_belt_conveyor_owner = 4745351735799
+metadata/_belt_conveyor_owner = 1959193028918
 
 [sub_resource type="Resource" id="Resource_biuiu"]
 resource_local_to_scene = true
 script = ExtResource("5_fhdai")
-metadata/_belt_conveyor_owner = 4746375146026
+metadata/_belt_conveyor_owner = 1960216439144
 
 [node name="Simulation" type="Node3D" unique_id=1619850740]
 
