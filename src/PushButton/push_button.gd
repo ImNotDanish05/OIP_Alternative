@@ -27,13 +27,10 @@ extends Node3D
 	set(value):
 		pressed = value
 		_update_output()
-		
+
 		if not toggle and pressed:
 			_reset_pushbutton()
-			var tween := create_tween()
-			tween.tween_property(_button_mesh, "position", Vector3(0, 0, _button_pressed_z_pos), 0.035)
-			tween.tween_interval(0.2)
-			tween.tween_property(_button_mesh, "position", Vector3.ZERO, 0.02)
+			_play_momentary_tween()
 		elif _button_mesh:
 			if pressed:
 				_button_mesh.position = Vector3(0, 0, _button_pressed_z_pos)
@@ -43,10 +40,8 @@ extends Node3D
 ## Final output signal after applying normally_closed logic (read-only).
 @export var output: bool = false:
 	set(value):
-		if enable_comms and not pushbutton_tag_name.is_empty() and value != output:
-			if _pushbutton_tag.tag_group_name.is_empty():
-				_pushbutton_tag.register(pushbutton_tag_group_name, pushbutton_tag_name, OIPComms.TAG_TYPE_BOOL)
-			_pushbutton_tag.write_bit(value)
+		if value != output:
+			_write_pushbutton_state(value)
 		output = value
 
 ## When true, the button illuminates (lamp indicator).
@@ -75,6 +70,8 @@ var _button_pressed_z_pos: float = -0.04
 var _pushbutton_tag := OIPCommsTag.new()
 var _lamp_tag := OIPCommsTag.new()
 var _material_made_unique: bool = false
+var _pulse_id: int = 0
+var _press_tween: Tween = null
 
 @onready var _text: Label3D = $Text
 @onready var _button_mesh: MeshInstance3D = $Meshes/Button
@@ -112,7 +109,10 @@ func _validate_property(property: Dictionary) -> void:
 func _enter_tree() -> void:
 	pushbutton_tag_group_name = OIPCommsSetup.default_tag_group(pushbutton_tag_group_name)
 	lamp_tag_group_name = OIPCommsSetup.default_tag_group(lamp_tag_group_name)
-	Simulation.started.connect(_on_simulation_started)
+	if not Simulation.started.is_connected(_on_simulation_started):
+		Simulation.started.connect(_on_simulation_started)
+	if not Simulation.stopped.is_connected(_on_simulation_stopped):
+		Simulation.stopped.connect(_on_simulation_stopped)
 	OIPCommsSetup.connect_comms(self, _tag_group_initialized, _tag_group_polled)
 
 
@@ -138,14 +138,32 @@ func _ensure_unique_material() -> void:
 
 
 func _exit_tree() -> void:
-	Simulation.started.disconnect(_on_simulation_started)
+	_pulse_id += 1
+	if _press_tween and _press_tween.is_valid():
+		_press_tween.kill()
+	if Simulation.started.is_connected(_on_simulation_started):
+		Simulation.started.disconnect(_on_simulation_started)
+	if Simulation.stopped.is_connected(_on_simulation_stopped):
+		Simulation.stopped.disconnect(_on_simulation_stopped)
 	OIPCommsSetup.disconnect_comms(self, _tag_group_initialized, _tag_group_polled)
 
 
 func use() -> void:
 	if not toggle and pressed:
+		# Re-clicking while still inside the momentary pulse refreshes the pulse and resends the bit.
+		_reset_pushbutton()
+		_play_momentary_tween()
+		_write_pushbutton_state(output)
 		return
 	pressed = not pressed
+
+
+func _write_pushbutton_state(value: bool) -> void:
+	if not enable_comms or pushbutton_tag_name.is_empty():
+		return
+	if _pushbutton_tag.tag_group_name.is_empty():
+		_pushbutton_tag.register(pushbutton_tag_group_name, pushbutton_tag_name, OIPComms.TAG_TYPE_BOOL)
+	_pushbutton_tag.write_bit(value)
 
 
 func get_interaction_info() -> Dictionary:
@@ -168,12 +186,24 @@ func get_interaction_info() -> Dictionary:
 	}
 
 
+func _play_momentary_tween() -> void:
+	if not _button_mesh:
+		return
+	if _press_tween and _press_tween.is_valid():
+		_press_tween.kill()
+	_press_tween = create_tween()
+	_press_tween.tween_property(_button_mesh, "position", Vector3(0, 0, _button_pressed_z_pos), 0.025)
+	_press_tween.tween_interval(0.10)
+	_press_tween.tween_property(_button_mesh, "position", Vector3.ZERO, 0.025)
+
+
 func _reset_pushbutton() -> void:
-	await get_tree().create_timer(0.3).timeout
+	_pulse_id += 1
+	var active_pulse: int = _pulse_id
+	await get_tree().create_timer(0.15).timeout
+	if active_pulse != _pulse_id or toggle:
+		return
 	pressed = false
-	if enable_comms and not pushbutton_tag_name.is_empty():
-		var reset_val: bool = !normally_closed if normally_closed else false
-		_pushbutton_tag.write_bit(reset_val)
 
 
 func _update_output() -> void:
@@ -187,6 +217,12 @@ func _on_simulation_started() -> void:
 	if enable_comms:
 		_pushbutton_tag.register(pushbutton_tag_group_name, pushbutton_tag_name, OIPComms.TAG_TYPE_BOOL)
 		_lamp_tag.register(lamp_tag_group_name, lamp_tag_name, OIPComms.TAG_TYPE_BOOL)
+
+
+func _on_simulation_stopped() -> void:
+	_pulse_id += 1
+	if not toggle and pressed:
+		pressed = false
 
 
 func _tag_group_initialized(tag_group_name_param: String) -> void:
