@@ -1,0 +1,19 @@
+[gd_scene format=4 uid="uid://cgnx5yqt3ra3g"]
+
+[ext_resource type="Script" uid="uid://d8xaligner01gd" path="res://src/BoxAligner/box_aligner.gd" id="1_aligner"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_aligner"]
+friction = 0.0
+
+[node name="BoxAligner" type="Node3D"]
+script = ExtResource("1_aligner")
+metadata/_snap_transform = Callable()
+
+[node name="RailsMesh" type="MeshInstance3D" parent="."]
+
+[node name="BracketsMesh" type="MeshInstance3D" parent="."]
+
+[node name="StaticBody3D" type="StaticBody3D" parent="."]
+collision_layer = 1
+collision_mask = 8
+physics_material_override = SubResource("PhysicsMaterial_aligner")

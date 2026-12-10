@@ -31,6 +31,7 @@ func _has_gizmo(node):
 		"res://src/Fence/fence.gd",
 		"res://src/Rack/rack.gd",
 		"res://src/FloorMarking/floor_marking.gd",
+		"res://src/BoxAligner/box_aligner.gd",
 	]
 
 	return script_path in valid_scripts
@@ -54,6 +55,10 @@ func _redraw(gizmo: EditorNode3DGizmo):
 		return
 
 	_add_selection_collision(gizmo, node)
+
+	if node is BoxAligner:
+		_redraw_aligner_handles(gizmo, node as BoxAligner)
+		return
 
 	var sg_guards := _get_all_guards(node) if sideguard_mode else []
 	var use_size_handles := not sideguard_mode or sg_guards.is_empty()
@@ -97,6 +102,14 @@ func _redraw(gizmo: EditorNode3DGizmo):
 		gizmo.add_handles(sg_handles, get_material("handles", gizmo), sg_ids)
 
 func _get_handle_name(gizmo: EditorNode3DGizmo, handle_id: int, secondary: bool):
+	if handle_id >= 200:
+		var align_names: PackedStringArray = [
+			"Exit Width +Z", "Exit Width -Z",
+			"Entry Width +Z", "Entry Width -Z",
+			"Length +X", "Straight Length", "Lane Offset",
+		]
+		var idx: int = handle_id - 200
+		return align_names[idx] if idx >= 0 and idx < align_names.size() else ""
 	if handle_id >= 100:
 		var guard_idx: int = (handle_id - 100) / 2
 		var is_front := (handle_id % 2) == 0
@@ -108,6 +121,18 @@ func _get_handle_name(gizmo: EditorNode3DGizmo, handle_id: int, secondary: bool)
 
 func _begin_handle_action(gizmo: EditorNode3DGizmo, handle_id: int, secondary: bool):
 	var node = gizmo.get_node_3d()
+
+	if handle_id >= 200 and node is BoxAligner:
+		var al := node as BoxAligner
+		_initial_state = {
+			"aligner": true,
+			"length": al.length,
+			"entry_width": al.entry_width,
+			"exit_width": al.exit_width,
+			"straight_length": al.straight_length,
+			"lane_offset": al.lane_offset,
+		}
+		return
 
 	if handle_id >= 100:
 		var guards := _get_all_guards(node)
@@ -140,6 +165,15 @@ func _begin_handle_action(gizmo: EditorNode3DGizmo, handle_id: int, secondary: b
 
 func _get_handle_value(gizmo: EditorNode3DGizmo, handle_id: int, secondary: bool):
 	var node = gizmo.get_node_3d()
+	if handle_id >= 200 and node is BoxAligner:
+		var al := node as BoxAligner
+		match handle_id:
+			200, 201: return al.exit_width
+			202, 203: return al.entry_width
+			204: return al.length
+			205: return al.straight_length
+			206: return al.lane_offset
+		return 0.0
 	if handle_id >= 100:
 		for entry in _get_all_guards(node):
 			if handle_id == entry["front_id"] or handle_id == entry["back_id"]:
@@ -155,6 +189,10 @@ func _get_handle_value(gizmo: EditorNode3DGizmo, handle_id: int, secondary: bool
 
 func _set_handle(gizmo: EditorNode3DGizmo, handle_id: int, secondary: bool, camera: Camera3D, point: Vector2):
 	var node = gizmo.get_node_3d()
+
+	if handle_id >= 200 and node is BoxAligner:
+		_set_aligner_handle(node as BoxAligner, handle_id, camera, point)
+		return
 
 	if handle_id >= 100:
 		if _initial_state.has("split"):
@@ -221,6 +259,29 @@ func _set_handle(gizmo: EditorNode3DGizmo, handle_id: int, secondary: bool, came
 
 func _commit_handle(gizmo: EditorNode3DGizmo, handle_id: int, secondary: bool, restore, cancel: bool):
 	var node = gizmo.get_node_3d()
+
+	if handle_id >= 200 and node is BoxAligner and _initial_state.has("aligner"):
+		var al := node as BoxAligner
+		if cancel:
+			al.length = _initial_state["length"]
+			al.entry_width = _initial_state["entry_width"]
+			al.exit_width = _initial_state["exit_width"]
+			al.straight_length = _initial_state["straight_length"]
+			al.lane_offset = _initial_state["lane_offset"]
+		else:
+			var undo_redo := EditorInterface.get_editor_undo_redo()
+			undo_redo.create_action("Adjust Box Aligner")
+			for prop: String in ["length", "entry_width", "exit_width", "straight_length", "lane_offset"]:
+				var new_val: float = float(al.get(prop))
+				var old_val: float = float(_initial_state[prop])
+				if not is_equal_approx(new_val, old_val):
+					undo_redo.add_do_property(al, prop, new_val)
+					undo_redo.add_undo_property(al, prop, old_val)
+			undo_redo.add_do_method(al, "update_gizmos")
+			undo_redo.add_undo_method(al, "update_gizmos")
+			undo_redo.commit_action()
+		_initial_state.clear()
+		return
 
 	if handle_id >= 100 and _initial_state.has("split"):
 		_initial_state.clear()
@@ -626,3 +687,81 @@ static func _parse_guard_index(name: String, prefix: String) -> int:
 	var run_idx: int = int(parts[0])
 	var sub_idx: int = int(parts[1]) if parts.size() > 1 else 0
 	return run_idx * 10000 + sub_idx
+
+
+#region BoxAligner handles
+
+func _redraw_aligner_handles(gizmo: EditorNode3DGizmo, al: BoxAligner) -> void:
+	var half_l: float = al.length * 0.5
+	var straight_eff: float = al.get_straight_effective()
+	var x_elbow: float = half_l - straight_eff
+	var y_mid: float = al.clearance_y + al.guide_height * 0.5
+	var y_top: float = al.clearance_y + al.guide_height + 0.06
+	var handles := PackedVector3Array([
+		Vector3(half_l, y_mid, al.lane_offset + al.exit_width * 0.5),
+		Vector3(half_l, y_mid, al.lane_offset - al.exit_width * 0.5),
+		Vector3(-half_l, y_mid, al.entry_width * 0.5),
+		Vector3(-half_l, y_mid, -al.entry_width * 0.5),
+		Vector3(half_l, y_mid, al.lane_offset),
+		Vector3(x_elbow, y_mid, al.lane_offset + al.exit_width * 0.5),
+		Vector3(half_l, y_top, al.lane_offset),
+	])
+	var ids := PackedInt32Array([200, 201, 202, 203, 204, 205, 206])
+	gizmo.add_handles(handles, get_material("handles", gizmo), ids)
+
+
+func _set_aligner_handle(al: BoxAligner, handle_id: int, camera: Camera3D, point: Vector2) -> void:
+	var xf: Transform3D = al.global_transform
+	var ray_from: Vector3 = camera.project_ray_origin(point)
+	var ray_dir: Vector3 = camera.project_ray_normal(point)
+	var half_l: float = al.length * 0.5
+	var y_mid: float = al.clearance_y + al.guide_height * 0.5
+
+	match handle_id:
+		200, 201:
+			var anchor: Vector3 = xf * Vector3(half_l, y_mid, al.lane_offset)
+			var axis: Vector3 = xf.basis.z.normalized()
+			var t: float = _closest_t_along_axis(anchor, axis, ray_from, ray_dir)
+			if not is_nan(t):
+				var sign_z: float = 1.0 if handle_id == 200 else -1.0
+				al.exit_width = snappedf(clampf(sign_z * t * 2.0, 0.2, 2.5), 0.01)
+		202, 203:
+			var anchor_e: Vector3 = xf * Vector3(-half_l, y_mid, 0.0)
+			var axis_e: Vector3 = xf.basis.z.normalized()
+			var te: float = _closest_t_along_axis(anchor_e, axis_e, ray_from, ray_dir)
+			if not is_nan(te):
+				var sign_ze: float = 1.0 if handle_id == 202 else -1.0
+				al.entry_width = snappedf(clampf(sign_ze * te * 2.0, 0.3, 3.0), 0.02)
+		204:
+			var anchor_x: Vector3 = xf * Vector3(0.0, y_mid, al.lane_offset)
+			var axis_x: Vector3 = xf.basis.x.normalized()
+			var tx: float = _closest_t_along_axis(anchor_x, axis_x, ray_from, ray_dir)
+			if not is_nan(tx):
+				al.length = snappedf(clampf(tx * 2.0, 0.4, 6.0), 0.05)
+		205:
+			var anchor_s: Vector3 = xf * Vector3(half_l, y_mid, al.lane_offset + al.exit_width * 0.5)
+			var axis_s: Vector3 = -xf.basis.x.normalized()
+			var ts: float = _closest_t_along_axis(anchor_s, axis_s, ray_from, ray_dir)
+			if not is_nan(ts):
+				al.straight_length = snappedf(clampf(ts, 0.0, maxf(0.0, al.length - 0.1)), 0.05)
+		206:
+			var anchor_o: Vector3 = xf * Vector3(half_l, al.clearance_y + al.guide_height + 0.06, 0.0)
+			var axis_o: Vector3 = xf.basis.z.normalized()
+			var to: float = _closest_t_along_axis(anchor_o, axis_o, ray_from, ray_dir)
+			if not is_nan(to):
+				al.lane_offset = snappedf(clampf(to, -1.5, 1.5), 0.02)
+
+
+static func _closest_t_along_axis(origin: Vector3, axis: Vector3, ray_from: Vector3, ray_dir: Vector3) -> float:
+	var v3: Vector3 = origin - ray_from
+	var dot11: float = axis.dot(axis)
+	var dot12: float = axis.dot(ray_dir)
+	var dot13: float = axis.dot(v3)
+	var dot22: float = ray_dir.dot(ray_dir)
+	var dot23: float = ray_dir.dot(v3)
+	var denom: float = dot11 * dot22 - dot12 * dot12
+	if absf(denom) < 0.0001:
+		return NAN
+	return (dot12 * dot23 - dot22 * dot13) / denom
+
+#endregion

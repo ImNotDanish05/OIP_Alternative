@@ -121,6 +121,13 @@ static func _compute_features_for(node: Node3D) -> Array:
 			"seg_end": Vector3(front_x, 0, hw),
 			"seg_outward_local": Vector3(0, 0, 1),
 		},
+		{
+			"shape": Shape.SEGMENT,
+			"kind": &"straight_center_axis",
+			"seg_start": Vector3(back_x, 0, 0),
+			"seg_end": Vector3(front_x, 0, 0),
+			"seg_outward_local": Vector3(0, 1, 0),
+		},
 	]
 
 	# Phase the roller tracks (incl. grid anchor) onto the grid MultiMeshRollers uses.
@@ -171,6 +178,8 @@ static func _kinds_compatible(sel_kind: StringName, tgt_kind: StringName) -> boo
 		return tgt_kind == &"roller_gap_track"
 	if sel_kind == &"chain_transfer_anchor_on":
 		return tgt_kind == &"roller_on_track"
+	if sel_kind == &"box_aligner_mount":
+		return tgt_kind == &"straight_center_axis"
 	return false
 
 
@@ -205,6 +214,36 @@ static func _align_point_to_segment(selected: Node3D, target: Node3D, sf: Dictio
 		ConveyorSnapping.get_selected_xform(selected).origin, seg_start_world, seg_end_world
 	)
 	contact = _surface_contact(target, target_xform, contact)
+
+	if sf.kind == &"box_aligner_mount":
+		var flow_sign: float = -1.0 if bool(target.get(&"reverse")) else 1.0
+		var align_basis: Basis = Basis(
+			flow_sign * target_xform.basis.x.normalized(),
+			target_xform.basis.y.normalized(),
+			flow_sign * target_xform.basis.z.normalized(),
+		)
+		var sel_scale_a: Vector3 = selected.scale
+		var scaled_basis: Basis = Basis(
+			align_basis.x * sel_scale_a.x,
+			align_basis.y * sel_scale_a.y,
+			align_basis.z * sel_scale_a.z,
+		)
+		var align_origin: Vector3 = contact - scaled_basis * (sf.local_pos as Vector3)
+		var align_result: Dictionary = {
+			"transform": Transform3D(scaled_basis, align_origin),
+			"is_end_to_end": false,
+		}
+		if sf.get(&"auto_fit_entry_width", false) and selected.has_meta("is_preview"):
+			var tgt_w: float = 0.0
+			if &"width" in target:
+				tgt_w = float(target.get(&"width"))
+			elif &"size" in target:
+				tgt_w = (target.size as Vector3).z
+			if tgt_w > 0.2:
+				align_result["property_overrides"] = {"entry_width": clampf(tgt_w - 0.08, 0.3, 3.0)}
+		if sf.has(&"visible_threshold"):
+			align_result["visible_threshold"] = sf.visible_threshold
+		return align_result
 
 	var side_sign: float = signf(tf.seg_outward_local.z)
 	if side_sign == 0.0:

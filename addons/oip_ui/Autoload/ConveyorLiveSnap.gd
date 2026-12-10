@@ -281,7 +281,14 @@ func _commit_preview_snap_guards(pending: Dictionary) -> void:
 		else:
 			floor_value = _resolve_target_floor_plane(new_node, result.transform.origin, target)
 		should_apply_floor = floor_value != (new_node.get("floor_plane") as Plane)
-	if not should_apply_scale and not should_apply_reverse and not should_apply_floor and property_overrides.is_empty():
+	var edited_root := EditorInterface.get_edited_scene_root()
+	var should_reparent: bool = (
+		edited_root != null
+		and is_instance_valid(target)
+		and ConveyorSnapping._is_box_aligner(new_node)
+		and new_node.get_parent() != target
+	)
+	if not should_apply_scale and not should_apply_reverse and not should_apply_floor and property_overrides.is_empty() and not should_reparent:
 		return
 
 	var undo_redo := EditorInterface.get_editor_undo_redo()
@@ -301,6 +308,9 @@ func _commit_preview_snap_guards(pending: Dictionary) -> void:
 		undo_redo.add_do_property(new_node, "floor_plane", floor_value)
 
 	undo_redo.commit_action()
+	if should_reparent:
+		new_node.reparent(target, true)
+		new_node.owner = edited_root
 	_committing = false
 
 
@@ -534,16 +544,34 @@ func _commit() -> void:
 
 	var undo_redo := EditorInterface.get_editor_undo_redo()
 	var is_diverter := ConveyorSnapping._is_diverter(_selected)
+	var is_aligner := ConveyorSnapping._is_box_aligner(_selected)
 	var action_name := "Snap Conveyor"
 	if ConveyorSnapping._is_sensor(_selected):
 		action_name = "Snap Sensor to Side Guard"
 	elif is_diverter:
 		action_name = "Snap Diverter"
+	elif is_aligner:
+		action_name = "Snap Box Aligner"
+	var target_node: Node3D = found.get("target")
+	var edited_root := EditorInterface.get_edited_scene_root()
+	var old_parent: Node = _selected.get_parent()
+	var should_reparent: bool = (
+		is_aligner
+		and edited_root != null
+		and is_instance_valid(target_node)
+		and is_instance_valid(old_parent)
+		and old_parent != target_node
+	)
 	_committing = true
 	undo_redo.create_action(action_name)
 	if not skip_guards:
 		undo_redo.add_do_property(_selected, "global_transform", snap_result.transform)
 		undo_redo.add_undo_property(_selected, "global_transform", _pre_snap_transform)
+	if should_reparent:
+		undo_redo.add_do_method(_selected, "reparent", target_node, true)
+		undo_redo.add_do_property(_selected, "owner", edited_root)
+		undo_redo.add_undo_method(_selected, "reparent", old_parent, true)
+		undo_redo.add_undo_property(_selected, "owner", edited_root)
 	if has_reverse_flip:
 		undo_redo.add_do_property(_selected, reverse_prop, bool(_selected.get(reverse_prop)))
 		undo_redo.add_undo_property(_selected, reverse_prop, bool(_pre_snap_reverse))
@@ -577,6 +605,7 @@ static func _is_snappable(node: Node3D) -> bool:
 		or ConveyorSnapping._is_blade_stop(node)
 		or ConveyorSnapping._is_chain_transfer(node)
 		or ConveyorSnapping._is_sensor(node)
+		or ConveyorSnapping._is_box_aligner(node)
 		or ConveyorSnapping._is_conveyor(node)
 	)
 
@@ -603,6 +632,7 @@ func _find_snap(selected: Node3D, intent: Transform3D) -> Dictionary:
 	var on_top_attachment: bool = (
 		ConveyorSnapping._is_blade_stop(selected)
 		or ConveyorSnapping._is_chain_transfer(selected)
+		or ConveyorSnapping._is_box_aligner(selected)
 	)
 
 	if _cache_sel_features == null:
@@ -611,6 +641,7 @@ func _find_snap(selected: Node3D, intent: Transform3D) -> Dictionary:
 	var sel_is_curved: bool = ConveyorSnapping._is_curved_conveyor(selected)
 	var sel_has_spur: bool = ConveyorSnapping._has_spur_angles(selected)
 	var sel_is_sensor: bool = ConveyorSnapping._is_sensor(selected)
+	var sel_is_aligner: bool = ConveyorSnapping._is_box_aligner(selected)
 
 	var sel_reach: float = 0.0
 	if &"local_bbox" in selected:
@@ -641,7 +672,7 @@ func _find_snap(selected: Node3D, intent: Transform3D) -> Dictionary:
 			continue
 		ConveyorSnapping.target_xform_override = entry.xform
 		var result: Dictionary
-		if sel_is_sensor:
+		if sel_is_sensor or sel_is_aligner:
 			result = ConveyorSnapFeatures.try_snap(
 					selected, tgt, true, sel_features, _ensure_entry_features(entry))
 		elif sel_is_curved or entry.is_curved:
@@ -664,7 +695,7 @@ func _find_snap(selected: Node3D, intent: Transform3D) -> Dictionary:
 		var gate_dist: float
 		if override_threshold:
 			gate_dist = rank_dist
-		elif sel_is_sensor:
+		elif sel_is_sensor or sel_is_aligner:
 			gate_dist = _device_gate_distance(result, selected, intent, tgt, entry.xform)
 		else:
 			gate_dist = _snap_interface_xz_distance(result, selected, intent, tgt, entry.xform)
@@ -672,7 +703,7 @@ func _find_snap(selected: Node3D, intent: Transform3D) -> Dictionary:
 			print("[snap]   tgt=", tgt.name, " override=", override_threshold,
 					" gate=", "%.3f" % gate_dist, " thr=", "%.3f" % threshold,
 					" accepted=", override_threshold or gate_dist <= threshold)
-		if not sel_is_sensor and not preserves_facing and gate_dist > VISIBLE_THRESHOLD:
+		if not sel_is_sensor and not sel_is_aligner and not preserves_facing and gate_dist > VISIBLE_THRESHOLD:
 			continue
 		if not override_threshold and gate_dist > threshold:
 			continue

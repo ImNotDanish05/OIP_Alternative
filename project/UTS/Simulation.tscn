@@ -12,6 +12,7 @@
 [ext_resource type="PackedScene" uid="uid://bl73u0rvt2orv" path="res://parts/Despawner.tscn" id="10_mjs7n"]
 [ext_resource type="PackedScene" uid="uid://cacmptrsc714x" path="res://parts/Computer.tscn" id="11_m21al"]
 [ext_resource type="PackedScene" uid="uid://gddgyvex6gdj" path="res://parts/PushButton.tscn" id="12_g1bm1"]
+[ext_resource type="PackedScene" uid="uid://cgnx5yqt3ra3g" path="res://parts/BoxAligner.tscn" id="13_7meri"]
 
 [sub_resource type="Resource" id="Resource_4bf66"]
 script = ExtResource("3_bg1ee")
@@ -49,28 +50,28 @@ start = 2
 door_count = 2
 metadata/_custom_type_script = "uid://1it35d0vq4ou"
 
-[sub_resource type="Resource" id="Resource_g1bm1"]
-resource_local_to_scene = true
-script = ExtResource("5_fhdai")
-length = 18.75499917883428
-metadata/_belt_conveyor_owner = 1958991702318
-
-[sub_resource type="Resource" id="Resource_7meri"]
-resource_local_to_scene = true
-script = ExtResource("5_fhdai")
-length = 4.7571468337613805
-metadata/_belt_conveyor_owner = 1959092365618
-
 [sub_resource type="Resource" id="Resource_db6b7"]
 resource_local_to_scene = true
 script = ExtResource("5_fhdai")
-length = 4.749644377257478
-metadata/_belt_conveyor_owner = 1959193028918
+length = 18.75499917883428
+metadata/_belt_conveyor_owner = 1968286279885
 
 [sub_resource type="Resource" id="Resource_biuiu"]
 resource_local_to_scene = true
 script = ExtResource("5_fhdai")
-metadata/_belt_conveyor_owner = 1960216439144
+length = 4.7571468337613805
+metadata/_belt_conveyor_owner = 1968386943185
+
+[sub_resource type="Resource" id="Resource_gj7vw"]
+resource_local_to_scene = true
+script = ExtResource("5_fhdai")
+length = 4.749644377257478
+metadata/_belt_conveyor_owner = 1968487606485
+
+[sub_resource type="Resource" id="Resource_3uoq8"]
+resource_local_to_scene = true
+script = ExtResource("5_fhdai")
+metadata/_belt_conveyor_owner = 1969511016711
 
 [node name="Simulation" type="Node3D" unique_id=1619850740]
 
@@ -82,7 +83,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 8)
 
 [node name="BeltConveyor" parent="." unique_id=360974384 instance=ExtResource("4_bg1ee")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.0788383, 1.0931292, 4.967055)
-segments = Array[ExtResource("5_fhdai")]([SubResource("Resource_g1bm1")])
+segments = Array[ExtResource("5_fhdai")]([SubResource("Resource_db6b7")])
 enable_comms = true
 speed_tag_group_name = "OpenPLC"
 running_tag_group_name = "OpenPLC"
@@ -93,7 +94,7 @@ metadata/_snap_transform = Callable()
 
 [node name="BeltConveyor2" parent="." unique_id=1476490323 instance=ExtResource("4_bg1ee")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 8.613957, 1.0931292, 3.9550548)
-segments = Array[ExtResource("5_fhdai")]([SubResource("Resource_7meri")])
+segments = Array[ExtResource("5_fhdai")]([SubResource("Resource_biuiu")])
 enable_comms = true
 speed_tag_group_name = "OpenPLC"
 running_tag_group_name = "OpenPLC"
@@ -104,7 +105,7 @@ metadata/_snap_transform = Callable()
 
 [node name="BeltConveyor3" parent="." unique_id=1667118605 instance=ExtResource("4_bg1ee")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 10.89428, 1.0931292, 3.9550548)
-segments = Array[ExtResource("5_fhdai")]([SubResource("Resource_db6b7")])
+segments = Array[ExtResource("5_fhdai")]([SubResource("Resource_gj7vw")])
 enable_comms = true
 speed_tag_group_name = "OpenPLC"
 running_tag_group_name = "OpenPLC"
@@ -126,7 +127,7 @@ metadata/_snap_transform = Callable()
 
 [node name="BeltConveyor4" parent="." unique_id=655624961 instance=ExtResource("4_bg1ee")]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 13.438161, 1.0931292, 3.2050548)
-segments = Array[ExtResource("5_fhdai")]([SubResource("Resource_biuiu")])
+segments = Array[ExtResource("5_fhdai")]([SubResource("Resource_3uoq8")])
 enable_comms = true
 speed_tag_group_name = "OpenPLC"
 running_tag_group_name = "OpenPLC"
@@ -136,14 +137,14 @@ metadata/hijack_scale = true
 metadata/_snap_transform = Callable()
 
 [node name="BoxSpawner" parent="." unique_id=1009593353 instance=ExtResource("6_bg1ee")]
-transform = Transform3D(1, 2.30012e-09, -9.31322e-10, -2.30012e-09, 1, 8.84756e-09, 9.31322e-10, -8.84756e-09, 1, -6.5651255, 2.35141, 4.959379)
+transform = Transform3D(1, 2.30012e-09, -9.31322e-10, -2.30012e-09, 1, 8.84756e-09, 9.31322e-10, -8.84756e-09, 1, 6.663291, 2.35141, 4.959379)
 box_color = Color(1, 0, 0, 1)
 spawn_interval = 3.0
 boxes_per_minute = 20
 metadata/hijack_scale = true
 
 [node name="BoxSpawner2" parent="." unique_id=156438263 instance=ExtResource("6_bg1ee")]
-transform = Transform3D(1, 2.30012e-09, -9.31322e-10, -2.30012e-09, 1, 8.84756e-09, 9.31322e-10, -8.84756e-09, 1, -6.5210576, 2.3502653, 4.959854)
+transform = Transform3D(1, 2.30012e-09, -9.31322e-10, -2.30012e-09, 1, 8.84756e-09, 9.31322e-10, -8.84756e-09, 1, 6.707359, 2.3502653, 4.959854)
 box_color = Color(1, 1, 0, 1)
 start_delay = 1.0
 spawn_interval = 3.0
@@ -151,7 +152,7 @@ boxes_per_minute = 20
 metadata/hijack_scale = true
 
 [node name="BoxSpawner3" parent="." unique_id=1496289298 instance=ExtResource("6_bg1ee")]
-transform = Transform3D(1, 2.30012e-09, -9.31322e-10, -2.30012e-09, 1, 8.84756e-09, 9.31322e-10, -8.84756e-09, 1, -6.5210576, 2.3502653, 4.959854)
+transform = Transform3D(1, 2.30012e-09, -9.31322e-10, -2.30012e-09, 1, 8.84756e-09, 9.31322e-10, -8.84756e-09, 1, 6.707359, 2.3502653, 4.959854)
 box_color = Color(0, 1, 0, 1)
 start_delay = 2.0
 spawn_interval = 3.0
@@ -287,3 +288,27 @@ enable_comms = true
 pushbutton_tag_group_name = "OpenPLC"
 pushbutton_tag_name = "co12"
 lamp_tag_group_name = "OpenPLC"
+
+[node name="BoxAligner" parent="." unique_id=983985478 instance=ExtResource("13_7meri")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 8.613119, 1.0931289, 2.1518438)
+length = 1.4000000000000001
+entry_width = 1.34
+exit_width = 0.41000000000000003
+straight_length = 0.75
+metadata/_snap_transform = Callable()
+
+[node name="BoxAligner2" parent="." unique_id=763097086 instance=ExtResource("13_7meri")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 10.895957, 1.0931289, 2.1518438)
+length = 2.2
+entry_width = 1.34
+exit_width = 0.62
+straight_length = 0.75
+metadata/_snap_transform = Callable()
+
+[node name="BoxAligner3" parent="." unique_id=1639131949 instance=ExtResource("13_7meri")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 13.446082, 1.0931289, 2.1518438)
+length = 2.2
+entry_width = 1.34
+exit_width = 0.62
+straight_length = 0.75
+metadata/_snap_transform = Callable()

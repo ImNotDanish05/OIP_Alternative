@@ -1367,6 +1367,10 @@ static func _is_sensor(node: Node) -> bool:
 	return node is DiffuseSensor or node is LaserSensor or node is ColorSensor
 
 
+static func _is_box_aligner(node: Node) -> bool:
+	return node is BoxAligner
+
+
 static func _is_roller_conveyor(node: Node) -> bool:
 	return node is RollerConveyor
 

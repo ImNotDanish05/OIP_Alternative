@@ -526,6 +526,13 @@ func get_snap_features() -> Array:
 		"seg_end": Vector3(x_end, 0.0, half_w),
 		"seg_outward_local": Vector3(0, 0, 1),
 	})
+	features.append({
+		"shape": ConveyorSnapFeatures.Shape.SEGMENT,
+		"kind": &"straight_center_axis",
+		"seg_start": Vector3(first_start_x, 0.0, 0.0),
+		"seg_end": Vector3(x_end, 0.0, 0.0),
+		"seg_outward_local": Vector3(0, 1, 0),
+	})
 	return features
 
 
